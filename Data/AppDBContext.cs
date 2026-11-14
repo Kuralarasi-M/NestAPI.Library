@@ -30,6 +30,13 @@ namespace LibraryApp.Data
         public DbSet<DailyReadLog> DailyReadLogs => Set<DailyReadLog>();
         public DbSet<DailyTamilSentence> DailyTamilSentences => Set<DailyTamilSentence>();
 
+        // English Learning & Games tables
+        public DbSet<VocabularyWord> VocabularyWords => Set<VocabularyWord>();
+        public DbSet<DailyWordBatch> DailyWordBatches => Set<DailyWordBatch>();
+        public DbSet<DailyWordBatchItem> DailyWordBatchItems => Set<DailyWordBatchItem>();
+        public DbSet<UserLearnedWord> UserLearnedWords => Set<UserLearnedWord>();
+        public DbSet<UserGameAttempt> UserGameAttempts => Set<UserGameAttempt>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -107,6 +114,69 @@ namespace LibraryApp.Data
             modelBuilder.Entity<DailyReadLog>()
                 .HasIndex(d => new { d.UserId, d.CompletedDate })
                 .IsUnique();
+
+            // English Learning & Games Configurations
+            modelBuilder.Entity<VocabularyWord>(entity =>
+            {
+                entity.HasIndex(v => v.Word).IsUnique();
+                entity.Property(v => v.Word).HasMaxLength(60);
+                entity.Property(v => v.Meaning).HasMaxLength(400);
+                entity.Property(v => v.Difficulty).HasMaxLength(20);
+            });
+
+            modelBuilder.Entity<DailyWordBatch>(entity =>
+            {
+                entity.HasIndex(b => new { b.ContentDate, b.Timezone }).IsUnique();
+                entity.Property(b => b.Timezone).HasMaxLength(40);
+                entity.Property(b => b.Status).HasMaxLength(20);
+            });
+
+            modelBuilder.Entity<DailyWordBatchItem>(entity =>
+            {
+                entity.HasKey(bi => new { bi.DailyWordBatchId, bi.VocabularyWordId });
+
+                entity.HasOne(bi => bi.DailyWordBatch)
+                    .WithMany(b => b.Items)
+                    .HasForeignKey(bi => bi.DailyWordBatchId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(bi => bi.VocabularyWord)
+                    .WithMany(w => w.BatchItems)
+                    .HasForeignKey(bi => bi.VocabularyWordId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(bi => new { bi.DailyWordBatchId, bi.DisplayOrder }).IsUnique();
+            });
+
+            modelBuilder.Entity<UserLearnedWord>(entity =>
+            {
+                entity.HasKey(ul => new { ul.UserId, ul.VocabularyWordId });
+
+                entity.HasOne(ul => ul.User)
+                    .WithMany()
+                    .HasForeignKey(ul => ul.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(ul => ul.VocabularyWord)
+                    .WithMany(w => w.UserLearnedWords)
+                    .HasForeignKey(ul => ul.VocabularyWordId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.Property(ul => ul.Status).HasMaxLength(20);
+            });
+
+            modelBuilder.Entity<UserGameAttempt>(entity =>
+            {
+                entity.HasKey(ga => ga.Id);
+
+                entity.HasOne(ga => ga.User)
+                    .WithMany()
+                    .HasForeignKey(ga => ga.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(ga => new { ga.UserId, ga.GameType });
+                entity.Property(ga => ga.GameType).HasMaxLength(40);
+            });
 
             // Seed default Badges
             modelBuilder.Entity<Badge>().HasData(

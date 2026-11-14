@@ -395,6 +395,62 @@ namespace LibraryApp.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LibraryApp.Models.DailyWordBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("ContentDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Timezone")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContentDate", "Timezone")
+                        .IsUnique();
+
+                    b.ToTable("DailyWordBatches");
+                });
+
+            modelBuilder.Entity("LibraryApp.Models.DailyWordBatchItem", b =>
+                {
+                    b.Property<int>("DailyWordBatchId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VocabularyWordId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("DailyWordBatchId", "VocabularyWordId");
+
+                    b.HasIndex("VocabularyWordId");
+
+                    b.HasIndex("DailyWordBatchId", "DisplayOrder")
+                        .IsUnique();
+
+                    b.ToTable("DailyWordBatchItems");
+                });
+
             modelBuilder.Entity("LibraryApp.Models.DownloadHistory", b =>
                 {
                     b.Property<long>("Id")
@@ -648,6 +704,44 @@ namespace LibraryApp.Migrations
                     b.ToTable("UserFcmTokens");
                 });
 
+            modelBuilder.Entity("LibraryApp.Models.UserGameAttempt", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CorrectCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GameType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QuestionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "GameType");
+
+                    b.ToTable("UserGameAttempts");
+                });
+
             modelBuilder.Entity("LibraryApp.Models.UserGenre", b =>
                 {
                     b.Property<Guid>("Id")
@@ -671,6 +765,32 @@ namespace LibraryApp.Migrations
                         .IsUnique();
 
                     b.ToTable("UserGenres");
+                });
+
+            modelBuilder.Entity("LibraryApp.Models.UserLearnedWord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("VocabularyWordId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LearnedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("UserId", "VocabularyWordId");
+
+                    b.HasIndex("VocabularyWordId");
+
+                    b.ToTable("UserLearnedWords");
                 });
 
             modelBuilder.Entity("LibraryApp.Models.UserQuizAttempt", b =>
@@ -714,6 +834,56 @@ namespace LibraryApp.Migrations
                     b.ToTable("UserQuizAttempts");
                 });
 
+            modelBuilder.Entity("LibraryApp.Models.VocabularyWord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AudioUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Difficulty")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ExampleSentence")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Meaning")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("PartOfSpeech")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phonetic")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Word")
+                        .IsUnique();
+
+                    b.ToTable("VocabularyWords");
+                });
+
             modelBuilder.Entity("LibraryApp.Models.BookReview", b =>
                 {
                     b.HasOne("LibraryApp.Models.User", "User")
@@ -734,6 +904,25 @@ namespace LibraryApp.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("LibraryApp.Models.DailyWordBatchItem", b =>
+                {
+                    b.HasOne("LibraryApp.Models.DailyWordBatch", "DailyWordBatch")
+                        .WithMany("Items")
+                        .HasForeignKey("DailyWordBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LibraryApp.Models.VocabularyWord", "VocabularyWord")
+                        .WithMany("BatchItems")
+                        .HasForeignKey("VocabularyWordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DailyWordBatch");
+
+                    b.Navigation("VocabularyWord");
                 });
 
             modelBuilder.Entity("LibraryApp.Models.DownloadHistory", b =>
@@ -853,6 +1042,17 @@ namespace LibraryApp.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("LibraryApp.Models.UserGameAttempt", b =>
+                {
+                    b.HasOne("LibraryApp.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("LibraryApp.Models.UserGenre", b =>
                 {
                     b.HasOne("LibraryApp.Models.User", "User")
@@ -862,6 +1062,25 @@ namespace LibraryApp.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("LibraryApp.Models.UserLearnedWord", b =>
+                {
+                    b.HasOne("LibraryApp.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LibraryApp.Models.VocabularyWord", "VocabularyWord")
+                        .WithMany("UserLearnedWords")
+                        .HasForeignKey("VocabularyWordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+
+                    b.Navigation("VocabularyWord");
                 });
 
             modelBuilder.Entity("LibraryApp.Models.UserQuizAttempt", b =>
@@ -884,6 +1103,11 @@ namespace LibraryApp.Migrations
                     b.Navigation("ReadingHistories");
 
                     b.Navigation("SearchHistories");
+                });
+
+            modelBuilder.Entity("LibraryApp.Models.DailyWordBatch", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("LibraryApp.Models.User", b =>
@@ -909,6 +1133,13 @@ namespace LibraryApp.Migrations
                     b.Navigation("SearchHistories");
 
                     b.Navigation("SelectedGenres");
+                });
+
+            modelBuilder.Entity("LibraryApp.Models.VocabularyWord", b =>
+                {
+                    b.Navigation("BatchItems");
+
+                    b.Navigation("UserLearnedWords");
                 });
 #pragma warning restore 612, 618
         }

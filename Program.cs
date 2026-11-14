@@ -13,13 +13,17 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
-var firebaseCredentialPath =
-    builder.Configuration["Firebase:ServiceAccountPath"];
 
-FirebaseApp.Create(new AppOptions
+// Initialize Firebase Admin SDK
+var firebaseCredentialPath = builder.Configuration["Firebase:ServiceAccountPath"];
+if (!string.IsNullOrEmpty(firebaseCredentialPath) && File.Exists(firebaseCredentialPath))
 {
-    Credential = GoogleCredential.FromFile(firebaseCredentialPath)
-});
+    FirebaseApp.Create(new AppOptions
+    {
+        Credential = GoogleCredential.FromFile(firebaseCredentialPath)
+    });
+}
+
 builder.Services.AddDbContext<AppDBContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));

@@ -1,13 +1,14 @@
 using FirebaseAdmin.Messaging;
-using Google;
 using LibraryApp.Data;
 using Microsoft.EntityFrameworkCore;
+
 public interface INotificationService
 {
     Task NotifyAdminsAsync(string title, string body);
     Task BroadcastAsync(string title, string body);
     Task NotifyUserAsync(Guid userId, string title, string body);
 }
+
 public class NotificationService : INotificationService
 {
     private readonly AppDBContext _context;
@@ -57,9 +58,8 @@ public class NotificationService : INotificationService
 
     private async Task SendMulticastAsync(List<string> tokens, string title, string body)
     {
-        if (tokens == null || tokens.Count == 0) return;
+        if (tokens == null || tokens.Count == 0 || FirebaseAdmin.FirebaseApp.DefaultInstance == null) return;
 
-        // Firebase multicast sends in batches of up to 500
         const int batchSize = 500;
         for (int i = 0; i < tokens.Count; i += batchSize)
         {
@@ -67,7 +67,7 @@ public class NotificationService : INotificationService
             var multicast = new MulticastMessage
             {
                 Tokens = batch,
-                Notification = new Notification
+                Notification = new FirebaseAdmin.Messaging.Notification
                 {
                     Title = title,
                     Body = body
@@ -77,7 +77,7 @@ public class NotificationService : INotificationService
             try
             {
                 var response = await FirebaseMessaging.DefaultInstance.SendEachForMulticastAsync(multicast);
-                Console.WriteLine($"[FCM] Sent to {response.SuccessCount}/{batch.Count} devices. Failures: {response.FailureCount}");
+                Console.WriteLine($"[FCM: nestlearningapp] Sent to {response.SuccessCount}/{batch.Count} devices. Failures: {response.FailureCount}");
 
                 if (response.FailureCount > 0)
                 {
@@ -88,9 +88,6 @@ public class NotificationService : INotificationService
                         if (!item.IsSuccess)
                         {
                             var token = batch[j];
-                            Console.WriteLine($"[FCM Token Failure]: {item.Exception?.MessagingErrorCode} - {item.Exception?.Message} (Token: {token.Substring(0, Math.Min(token.Length, 20))}...)");
-
-                            // If token is invalid, unregistered, or bogus mock token, mark for removal
                             if (item.Exception?.MessagingErrorCode == MessagingErrorCode.Unregistered ||
                                 item.Exception?.MessagingErrorCode == MessagingErrorCode.InvalidArgument)
                             {
@@ -108,14 +105,13 @@ public class NotificationService : INotificationService
                         {
                             _context.UserFcmTokens.RemoveRange(staleEntities);
                             await _context.SaveChangesAsync();
-                            Console.WriteLine($"[FCM Cleanup]: Removed {staleEntities.Count} stale/invalid token(s) from database.");
                         }
                     }
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[FCM ERROR] Failed to send multicast batch: {ex.Message}");
+                Console.WriteLine($"[FCM ERROR] Failed to send multicast: {ex.Message}");
             }
         }
     }
