@@ -99,6 +99,11 @@ builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<LibraryApp.Feature.Quiz.Services.IGamificationService, LibraryApp.Feature.Quiz.Services.GamificationService>();
 builder.Services.AddScoped<LibraryApp.Feature.WordGames.Services.IWordGameService, LibraryApp.Feature.WordGames.Services.WordGameService>();
 builder.Services.AddScoped<LibraryApp.Feature.TechNews.Services.ITechNewsAggregator, LibraryApp.Feature.TechNews.Services.TechNewsAggregator>();
+builder.Services.AddHttpClient<LibraryApp.Feature.EnglishLearning.Services.IDailyWordService, LibraryApp.Feature.EnglishLearning.Services.DailyWordService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+    client.DefaultRequestHeaders.Add("User-Agent", "NestBook/1.0 (Education)");
+});
 builder.Services.AddHttpClient<LibraryApp.Feature.Quiz.Services.IQuizService, LibraryApp.Feature.Quiz.Services.QuizService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);
