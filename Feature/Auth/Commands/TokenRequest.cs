@@ -1,33 +1,49 @@
 using LibraryApp.Data;
+using LibraryApp.Feature.Auth.Handler;
 using LibraryApp.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace LibraryApp.Feature.Auth.Commands
 {
     public class TokenRequest:IRequest<TokenResponse>
     {
         public Guid userId { get; set; }
-        public string fcmToken { get; set; }
+        public string fcmToken { get; set; } = string.Empty;
     }
     public class TokenResponse
     {
         public int successCode { get; set; }
-        public string Message { get; set; }
+        public string Message { get; set; } = string.Empty;
     }
 
     public class FCMTokenHandler : IRequestHandler<TokenRequest, TokenResponse>
     {
         private readonly AppDBContext context;
-        public FCMTokenHandler(AppDBContext context)
+        private readonly INotificationService _notificationService;
+        private readonly ILogger<FCMTokenHandler> _logger;
+
+        public FCMTokenHandler(
+            AppDBContext context,
+            INotificationService notificationService,
+            ILogger<FCMTokenHandler> logger)
         {
             this.context = context;
+            _notificationService = notificationService;
+            _logger = logger;
         }
-        public async Task<TokenResponse> Handle(TokenRequest request,CancellationToken cancellationToken)
+
+        public async Task<TokenResponse> Handle(TokenRequest request, CancellationToken cancellationToken)
         {
             try
             {
-                var existingToken = await context.UserFcmTokens.FirstOrDefaultAsync(S => S.FcmToken == request.fcmToken);
+                bool hadTokensForUser = await context.UserFcmTokens
+                    .AnyAsync(t => t.UserId == request.userId && !string.IsNullOrEmpty(t.FcmToken), cancellationToken);
+
+                var existingToken = await context.UserFcmTokens
+                    .FirstOrDefaultAsync(s => s.FcmToken == request.fcmToken, cancellationToken);
+
                 if (existingToken != null)
                 {
                     existingToken.UpdatedAt = DateTime.UtcNow;
@@ -42,9 +58,40 @@ namespace LibraryApp.Feature.Auth.Commands
                         UpdatedAt = DateTime.UtcNow,
                         CreatedAt = DateTime.UtcNow,
                     };
-                    await context.AddAsync(newToken);
+                    await context.AddAsync(newToken, cancellationToken);
                 }
+
                 await context.SaveChangesAsync(cancellationToken);
+
+                // If the user just logged in for the first time and registered their first FCM token right after login,
+                // deliver the pending welcome push notification now that the token is stored.
+                if (!hadTokensForUser)
+                {
+                    try
+                    {
+                        var recentCutoff = DateTime.UtcNow.AddMinutes(-5);
+                        var welcomeNotification = await context.Notifications
+                            .Where(n => n.UserId == request.userId
+                                        && n.Title == UserLoginHandler.FirstLoginWelcomeTitle
+                                        && !n.IsRead
+                                        && n.CreatedAt >= recentCutoff)
+                            .OrderByDescending(n => n.CreatedAt)
+                            .FirstOrDefaultAsync(cancellationToken);
+
+                        if (welcomeNotification != null)
+                        {
+                            await _notificationService.NotifyUserAsync(
+                                request.userId,
+                                welcomeNotification.Title,
+                                welcomeNotification.Message);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to send deferred first-login welcome FCM notification to user {UserId}", request.userId);
+                    }
+                }
+
                 return new TokenResponse
                 {
                     successCode = 200,

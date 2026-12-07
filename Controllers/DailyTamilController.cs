@@ -109,7 +109,7 @@ namespace LibraryApp.Controllers
                 });
 
                 // Streak calculation
-                if (!user.LastActiveDate.HasValue)
+                if (!user.LastActiveDate.HasValue || user.CurrentStreak == 0)
                 {
                     user.CurrentStreak = 1;
                     user.CurrentStreakStartDate = today;

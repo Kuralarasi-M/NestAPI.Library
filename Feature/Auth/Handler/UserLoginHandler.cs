@@ -1,30 +1,35 @@
+using LibraryApp.Data;
 using LibraryApp.Feature.Auth.Commands;
-using LibraryApp.Feature.Auth.Repository.Interface;
 using LibraryApp.Feature.Auth.Services;
+using LibraryApp.Models;
 using MediatR;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace LibraryApp.Feature.Auth.Handler
 {
     public class UserLoginHandler : IRequestHandler<UserLoginReq, UserLoginResponse>
     {
-        private readonly IUserRepository _repository;
+        public const string FirstLoginWelcomeTitle = "🎉 Welcome to NestLearning!";
+        public const string FirstLoginWelcomeBody = "Your brain just got a new playground. Warning: You might become smarter than your friends! 🤓🚀";
+
+        private readonly AppDBContext _dbContext;
         private readonly IJwtTokenGenerator _jwtTokenGenerator;
-        private readonly IServiceScopeFactory _scopeFactory;
+        private readonly INotificationService _notificationService;
         private readonly ILogger<UserLoginHandler> _logger;
 
         public UserLoginHandler(
-            IUserRepository repository,
+            AppDBContext dbContext,
             IJwtTokenGenerator jwtTokenGenerator,
-            IServiceScopeFactory scopeFactory,
+            INotificationService notificationService,
             ILogger<UserLoginHandler> logger)
         {
-            _repository = repository;
+            _dbContext = dbContext;
             _jwtTokenGenerator = jwtTokenGenerator;
-            _scopeFactory = scopeFactory;
+            _notificationService = notificationService;
             _logger = logger;
         }
+
         public async Task<UserLoginResponse> Handle(UserLoginReq request, CancellationToken cancellationToken)
         {
             UserLoginResponse res = new UserLoginResponse();
@@ -37,7 +42,10 @@ namespace LibraryApp.Feature.Auth.Handler
                 return res;
             }
 
-            var user = await _repository.GetUserByEmailAsync(request.Email);
+            var normalizedEmail = request.Email.Trim().ToLower();
+            var user = await _dbContext.Users
+                .FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail, cancellationToken);
+
             if (user == null)
             {
                 res.Message = "User Not Exist!. Please register First";
@@ -54,6 +62,41 @@ namespace LibraryApp.Feature.Auth.Handler
                 return res;
             }
 
+            bool isFirstLogin = !user.LastActiveDate.HasValue;
+            user.LastActiveDate = DateTime.UtcNow;
+
+            if (isFirstLogin)
+            {
+                await _dbContext.Notifications.AddAsync(new Notification
+                {
+                    UserId = user.Id,
+                    Title = FirstLoginWelcomeTitle,
+                    Message = FirstLoginWelcomeBody,
+                    IsRead = false,
+                    CreatedAt = DateTime.UtcNow
+                }, cancellationToken);
+            }
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (isFirstLogin)
+            {
+                try
+                {
+                    bool hasExistingFcmToken = await _dbContext.UserFcmTokens
+                        .AnyAsync(t => t.UserId == user.Id && !string.IsNullOrEmpty(t.FcmToken), cancellationToken);
+
+                    if (hasExistingFcmToken)
+                    {
+                        await _notificationService.NotifyUserAsync(user.Id, FirstLoginWelcomeTitle, FirstLoginWelcomeBody);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to send first-login welcome FCM notification to user {UserId}", user.Id);
+                }
+            }
+
             var token = _jwtTokenGenerator.GenerateToken(user);
 
             res.Message = "User Log-in Successfully!.";
@@ -61,31 +104,6 @@ namespace LibraryApp.Feature.Auth.Handler
             res.Token = token;
             res.Role = user.Role;
             res.userId = user.Id;
-
-            // Send FCM notification to admins when a user logs in (excluding admin's own logins)
-            // Use a separate scope so DbContext is not disposed after the HTTP request finishes
-            if (!string.Equals(user.Role, "Admin", StringComparison.OrdinalIgnoreCase))
-            {
-                var userName = user.Name;
-                var userEmail = user.Email;
-                var userId = user.Id;
-
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        using var scope = _scopeFactory.CreateScope();
-                        var notifService = scope.ServiceProvider.GetRequiredService<INotificationService>();
-                        var title = "User Login Alert";
-                        var body = $"User '{userName}' ({userEmail}) logged in at {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC";
-                        await notifService.NotifyAdminsAsync(title, body);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to send login notification to admins for user {UserId}", userId);
-                    }
-                });
-            }
 
             return res;
         }
