@@ -71,6 +71,20 @@ public class NotificationService : INotificationService
                 {
                     Title = title,
                     Body = body
+                },
+                Webpush = new WebpushConfig
+                {
+                    Headers = new Dictionary<string, string>
+                    {
+                        ["Urgency"] = "high",
+                        ["TTL"] = "86400"
+                    },
+                    Notification = new WebpushNotification
+                    {
+                        Title = title,
+                        Body = body,
+                        Icon = "/favicon-novamind.png"
+                    }
                 }
             };
 

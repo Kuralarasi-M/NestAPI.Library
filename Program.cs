@@ -16,11 +16,21 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Initialize Firebase Admin SDK
 var firebaseCredentialPath = builder.Configuration["Firebase:ServiceAccountPath"];
+var firebaseCredentialJson = builder.Configuration["Firebase:ServiceAccountJson"]
+                             ?? Environment.GetEnvironmentVariable("FIREBASE_SERVICE_ACCOUNT_JSON");
+
 if (!string.IsNullOrEmpty(firebaseCredentialPath) && File.Exists(firebaseCredentialPath))
 {
     FirebaseApp.Create(new AppOptions
     {
         Credential = GoogleCredential.FromFile(firebaseCredentialPath)
+    });
+}
+else if (!string.IsNullOrWhiteSpace(firebaseCredentialJson))
+{
+    FirebaseApp.Create(new AppOptions
+    {
+        Credential = GoogleCredential.FromJson(firebaseCredentialJson)
     });
 }
 
